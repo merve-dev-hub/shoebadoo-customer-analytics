@@ -1,0 +1,138 @@
+{
+  "project": "Shoebadoo Customer Feature Layer",
+  "description": "Dokumentation der sechs Customer Features für CLV- und Churn-Analysen.",
+  "snapshots": [
+    "2024-06-30",
+    "2024-12-31"
+  ],
+  "observation_window": "Rolling 12 months",
+  "observation_window_definition": "Die letzten 12 Monate einschließlich des jeweiligen Snapshot-Datums.",
+  "general_rules": {
+    "customer_selection": "Es werden nur Kunden berücksichtigt, deren signup_date am oder vor dem Snapshot-Datum liegt.",
+    "order_selection": "Es werden nur Bestellungen innerhalb des Beobachtungszeitraums mit revenue > 0 berücksichtigt.",
+    "return_selection": "Es werden nur Retouren berücksichtigt, deren return_date am oder vor dem Snapshot-Datum liegt und die einer gültigen Bestellung zugeordnet werden können.",
+    "missing_values": "Nicht berechenbare Features werden als NaN gespeichert. Fehlende Werte werden nicht pauschal durch 0 ersetzt.",
+    "data_quality": "Identische doppelte Bestellungsdatensätze werden entfernt. Nicht zuordenbare Legacy-Retouren werden bei bestellungsbezogenen Features ausgeschlossen."
+  },
+  "features": [
+    {
+      "name": "recency",
+      "category": "RFM",
+      "calculation": "Anzahl der Tage zwischen dem Snapshot-Datum und dem Datum der letzten gültigen Bestellung innerhalb des Beobachtungszeitraums.",
+      "business_relevance": {
+        "clv": "Ein kürzerer zeitlicher Abstand zum letzten Kauf kann auf eine höhere aktuelle Kundenaktivität und damit auf weiteres Umsatzpotenzial hindeuten.",
+        "churn": "Eine steigende Recency kann ein frühes Signal für nachlassende Kaufaktivität sein. Im Schuhhandel können saisonale Kaufmuster dabei berücksichtigt werden."
+      },
+      "data_quality_and_bias": {
+        "risks": "Kunden ohne Bestellung innerhalb des Beobachtungszeitraums besitzen keinen berechenbaren Recency-Wert. Saisonale Kaufgewohnheiten können die Interpretation beeinflussen.",
+        "handling": "Für Kunden ohne gültige Bestellung wird NaN gespeichert. Die Kunden bleiben im Feature Set erhalten."
+      },
+      "usage": {
+        "training": true,
+        "inference": true,
+        "reason": "Das Feature kann sowohl für historische Trainings-Snapshots als auch für aktuelle Kundenbewertungen berechnet werden."
+      }
+    },
+    {
+      "name": "frequency",
+      "category": "RFM",
+      "calculation": "Anzahl unterschiedlicher gültiger Bestellungen eines Kunden innerhalb des rollierenden 12-Monats-Beobachtungszeitraums.",
+      "business_relevance": {
+        "clv": "Eine höhere Bestellfrequenz kann auf eine stärkere Kundenbindung und wiederkehrendes Umsatzpotenzial hinweisen.",
+        "churn": "Eine sinkende Bestellfrequenz kann auf nachlassendes Interesse hindeuten. Gerade bei Schuhen sind längere Kaufintervalle aufgrund der Produktnutzungsdauer normal."
+      },
+      "data_quality_and_bias": {
+        "risks": "Die Bestellfrequenz berücksichtigt nur positive Bestellumsätze. Bestellungen mit einem Umsatz von 0 Euro oder negativem Umsatz werden ausgeschlossen.",
+        "handling": "Identische doppelte Datensätze werden entfernt. Kunden ohne gültige Bestellung erhalten den Wert 0."
+      },
+      "usage": {
+        "training": true,
+        "inference": true,
+        "reason": "Die Bestellfrequenz lässt sich für historische und aktuelle Beobachtungszeiträume einheitlich berechnen."
+      }
+    },
+    {
+      "name": "monetary",
+      "category": "RFM",
+      "calculation": "Summe der positiven Bestellumsätze eines Kunden innerhalb des rollierenden 12-Monats-Beobachtungszeitraums.",
+      "business_relevance": {
+        "clv": "Zeigt den innerhalb des Beobachtungszeitraums generierten Umsatz und ermöglicht die Identifikation besonders umsatzstarker Kunden.",
+        "churn": "Ein Rückgang des generierten Umsatzes kann auf eine abnehmende Kundenaktivität hinweisen. Besonders wertvolle Kunden können dadurch frühzeitig identifiziert werden."
+      },
+      "data_quality_and_bias": {
+        "risks": "Die Berechnung berücksichtigt keine negativen oder fehlenden Umsatzwerte. Retourenerstattungen werden nicht vom Bestellumsatz abgezogen. Dadurch entspricht das Feature nicht dem tatsächlichen Nettoumsatz.",
+        "handling": "Es werden ausschließlich Bestellungen mit revenue > 0 berücksichtigt. Die Einschränkung wird bei der Interpretation dokumentiert."
+      },
+      "usage": {
+        "training": true,
+        "inference": true,
+        "reason": "Das Feature kann auf Basis der bis zum jeweiligen Stichtag bekannten Bestellungen für Training und Inferenz berechnet werden."
+      }
+    },
+    {
+      "name": "return_rate",
+      "category": "Additional Customer Feature",
+      "calculation": "Anzahl unterschiedlicher gültiger Bestellungen mit mindestens einer zugeordneten Retoure geteilt durch die Anzahl gültiger Bestellungen innerhalb des Beobachtungszeitraums.",
+      "business_relevance": {
+        "clv": "Eine hohe Retourenquote kann den wirtschaftlichen Wert eines Kunden reduzieren, da Retouren zusätzliche Prozess- und Logistikkosten verursachen.",
+        "churn": "Wiederkehrende Retouren können auf Passformprobleme, unpassende Produktempfehlungen oder Unzufriedenheit hindeuten und damit ein mögliches Abwanderungssignal darstellen."
+      },
+      "data_quality_and_bias": {
+        "risks": "Nicht zuordenbare Legacy-Retouren werden ausgeschlossen. Retouren, die erst nach dem Snapshot-Datum eingehen, sind noch nicht sichtbar. Dadurch kann die Retourenquote unterschätzt werden. Außerdem wird eine Bestellung bereits als retourniert gezählt, wenn mindestens eine Retoure zugeordnet wurde. Teilretouren werden nicht gesondert gewichtet.",
+        "handling": "Es werden nur Retouren berücksichtigt, die einer gültigen Bestellung innerhalb des Beobachtungszeitraums zugeordnet werden können und bis zum Snapshot-Datum bekannt sind. Bei Kunden ohne gültige Bestellung wird NaN gespeichert."
+      },
+      "usage": {
+        "training": true,
+        "inference": true,
+        "reason": "Das Feature kann für historische Trainingsdaten und aktuelle Kundenbewertungen verwendet werden. Voraussetzung ist, dass Retourendaten zum jeweiligen Berechnungszeitpunkt verfügbar sind."
+      }
+    },
+    {
+      "name": "online_share",
+      "category": "Additional Customer Feature",
+      "calculation": "Anzahl der Online-Bestellungen geteilt durch die Gesamtzahl der gültigen Bestellungen innerhalb des Beobachtungszeitraums.",
+      "business_relevance": {
+        "clv": "Das Feature hilft, unterschiedliche Kaufpräferenzen und Omnichannel-Verhalten zu erkennen. Kunden mit unterschiedlichen Kanalpräferenzen können unterschiedliche Umsatzpotenziale aufweisen.",
+        "churn": "Ein verändertes Kanalverhalten kann auf Veränderungen in der Kundenbindung hinweisen. Beispielsweise könnte ein bisher aktiver Online-Kunde zunehmend inaktiv werden."
+      },
+      "data_quality_and_bias": {
+        "risks": "Fehlerhafte oder uneinheitliche Kanalzuordnungen können das Ergebnis verzerren. Außerdem bildet das Feature nur den Anteil der Online-Bestellungen ab und nicht die Höhe des kanalbezogenen Umsatzes.",
+        "handling": "Die Kanalwerte werden vor der Berechnung vereinheitlicht. Fehlende Kanalinformationen werden nicht automatisch als Online- oder Store-Bestellung interpretiert. Bei Kunden ohne gültige Bestellungen wird NaN gespeichert."
+      },
+      "usage": {
+        "training": true,
+        "inference": true,
+        "reason": "Das Kanalverhalten kann sowohl historisch als auch aktuell auf Basis der bekannten Bestellungen berechnet werden."
+      }
+    },
+    {
+      "name": "purchase_interval_cv",
+      "category": "Additional Customer Feature",
+      "calculation": "Standardabweichung der zeitlichen Abstände zwischen unterschiedlichen Bestelldaten geteilt durch den durchschnittlichen Bestellabstand. Berechnung mit Populationsstandardabweichung (ddof=0). Mindestens drei unterschiedliche Bestelldaten sind erforderlich.",
+      "business_relevance": {
+        "clv": "Regelmäßige Kaufabstände können auf stabile Kundenbeziehungen und wiederkehrendes Umsatzpotenzial hindeuten.",
+        "churn": "Stark schwankende Kaufintervalle können auf unregelmäßiges Kaufverhalten hinweisen. Veränderungen der Kaufregelmäßigkeit können zusammen mit Recency Hinweise auf ein mögliches Abwanderungsrisiko liefern."
+      },
+      "data_quality_and_bias": {
+        "risks": "Bei weniger als drei unterschiedlichen Bestelldaten ist keine zuverlässige Berechnung möglich. Saisonale Kaufmuster im Schuhhandel können die Intervalle beeinflussen. Der Variationskoeffizient allein ist kein direkter Churn-Indikator.",
+        "handling": "Es werden nur unterschiedliche Bestelldaten berücksichtigt. Bei weniger als drei unterschiedlichen Bestelldaten wird NaN gespeichert."
+      },
+      "usage": {
+        "training": true,
+        "inference": true,
+        "reason": "Das Feature kann für historische und aktuelle Kundenbewertungen berechnet werden, sofern ausreichend Bestellhistorie vorhanden ist."
+      }
+    }
+  ],
+  "documentation": {
+    "machine_readable": true,
+    "format": "JSON",
+    "purpose": "Das Manifest dokumentiert die Berechnungslogik, fachliche Relevanz, Datenrisiken und Verwendungsmöglichkeiten aller Features strukturiert und maschinenlesbar.",
+    "compatible_ai_tools": [
+      "ChatGPT",
+      "Claude",
+      "Gemini",
+      "GitHub Copilot"
+    ]
+  }
+}
